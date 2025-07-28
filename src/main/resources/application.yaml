@@ -1,0 +1,24 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: rinhabackend2025-kotlin
+    admin:
+      enabled: false
+  datasource:
+    url: ${DATABASE_URL:jdbc:h2:mem:test_db}
+    username: ${DATABASE_USER:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
+    driverClassName: org.h2.Driver
+    hikari:
+      maximum-pool-size: 15
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQL95Dialect
+  h2:
+    console:
+      enabled: true
+  jmx:
+    enabled: false
+#  aop:
+#    auto: false
+#    proxy-target-class: false
