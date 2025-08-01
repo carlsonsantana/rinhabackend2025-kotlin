@@ -8,13 +8,16 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 import io.github.rinhabackend2025_kotlin.dto.RequestPaymentDTO
+import io.github.rinhabackend2025_kotlin.service.PaymentService
 
 @RestController
 @RequestMapping("/payments")
-class PaymentController {
+class PaymentController(val paymentService: PaymentService) {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	fun receivePayment(@RequestBody requestPayment: RequestPaymentDTO): RequestPaymentDTO {
+		paymentService.receivePayment(requestPayment)
+
 		return requestPayment
 	}
 }
