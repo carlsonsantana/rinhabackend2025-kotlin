@@ -1,0 +1,20 @@
+package io.github.rinhabackend2025_kotlin.controller
+
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+
+import io.github.rinhabackend2025_kotlin.dto.RequestPaymentDTO
+
+@RestController
+@RequestMapping("/payments")
+class PaymentController {
+	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED)
+	fun receivePayment(@RequestBody requestPayment: RequestPaymentDTO): RequestPaymentDTO {
+		return requestPayment
+	}
+}
