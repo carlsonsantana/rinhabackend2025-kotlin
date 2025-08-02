@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 import org.springframework.jdbc.core.JdbcTemplate
 
 @Component
-class PagamentoRepository(val jdbcTemplate: JdbcTemplate) {
+class PaymentRepository(val jdbcTemplate: JdbcTemplate) {
 	companion object {
 		val QUERY_ADICIONAR_TRANSACAO = "INSERT INTO pagamento (id_pagamento, valor, realizado_em) VALUES (?, ?, ?)"
 	}
