@@ -8,6 +8,6 @@ import io.github.rinhabackend2025_kotlin.dto.RequestPaymentDTO
 @Service
 class PaymentService(val paymentRepository: PaymentRepository) {
 	fun receivePayment(requestPayment: RequestPaymentDTO) {
-		paymentRepository.adicionarTransacao(requestPayment.correlationId, requestPayment.amount)
+		paymentRepository.save(requestPayment.correlationId, requestPayment.amount)
 	}
 }

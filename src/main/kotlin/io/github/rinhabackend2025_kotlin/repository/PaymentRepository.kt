@@ -12,12 +12,10 @@ import org.springframework.jdbc.core.JdbcTemplate
 @Component
 class PaymentRepository(val jdbcTemplate: JdbcTemplate) {
 	companion object {
-		val QUERY_ADICIONAR_TRANSACAO = "INSERT INTO pagamento (id_pagamento, valor, realizado_em) VALUES (?, ?, ?)"
+		val QUERY_INSERT_PAYMENT = "INSERT INTO payment (correlation_id, amount) VALUES (?, ?)"
 	}
 
-	fun adicionarTransacao(correlationId: UUID, amount: BigDecimal) {
-		val dataPagamento = Instant.now().atOffset(ZoneOffset.UTC)
-
-		jdbcTemplate.update(QUERY_ADICIONAR_TRANSACAO, correlationId.toString(), amount, dataPagamento)
+	fun save(correlationId: UUID, amount: BigDecimal) {
+		jdbcTemplate.update(QUERY_INSERT_PAYMENT, correlationId.toString(), amount)
 	}
 }

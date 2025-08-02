@@ -1,9 +1,9 @@
-CREATE TABLE pagamento (
-	id_pagamento UUID PRIMARY KEY,
-	valor DECIMAL(8, 2) NOT NULL,
-	realizado_em TIMESTAMP WITH TIME ZONE NOT NULL
+CREATE TABLE payment (
+	correlation_id UUID PRIMARY KEY,
+	amount DECIMAL(8, 2) NOT NULL,
+	requested_at TIMESTAMP WITH TIME ZONE
 );
 
-CREATE INDEX pagamento_index ON pagamento (
-  realizado_em
+CREATE INDEX payment_index_01 ON payment (
+  requested_at
 );
