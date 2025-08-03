@@ -25,6 +25,13 @@ abstract class ClientPaymentProcessor(baseUrl: String) {
 	fun processPayment(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime) {
 		val request = RequestProcessPaymentDTO(correlationId, amount, requestedAt)
 
-		restClient.post().uri(PAYMENT_ENDPOINT).contentType(MediaType.APPLICATION_JSON).body(request).retrieve().toBodilessEntity();
+		restClient
+				.post()
+				.uri(PAYMENT_ENDPOINT)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(request)
+				.retrieve()
+				.onStatus({ status -> status.value() == 422 }, { _, _ -> })
+				.toBodilessEntity();
 	}
 }
