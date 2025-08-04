@@ -12,14 +12,17 @@ import org.springframework.stereotype.Component
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 
+import io.github.rinhabackend2025_kotlin.enums.PaymentStatus
 import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
+import io.github.rinhabackend2025_kotlin.dto.ResponsePaymentsSummaryDTO
 
 @Component
 class PaymentRepository(val jdbcTemplate: JdbcTemplate) {
 	companion object {
 		val QUERY_INSERT_PAYMENT = "INSERT INTO payment (correlation_id, amount, requested_at) VALUES (?, ?, ?)"
-		val QUERY_SELECT_UNPROCESSED_PAYMENTS = "SELECT correlation_id, amount, requested_at FROM payment WHERE processed_at IS NULL"
-		var QUERY_UPDATE_PROCESSED_PAYMENT = "UPDATE payment SET processed_at = ? WHERE correlation_id = ?"
+		val QUERY_SELECT_UNPROCESSED_PAYMENTS = "SELECT correlation_id, amount, requested_at FROM payment WHERE status = 0"
+		var QUERY_UPDATE_PROCESSED_PAYMENT = "UPDATE payment SET status = ? WHERE correlation_id = ?"
+		var QUERY_SELECT_SUMMARY = "SELECT COUNT(1), COALESCE(SUM(amount), 0.00) FROM payment WHERE status = ? AND requested_at BETWEEN ? AND ?"
 	}
 
 	fun save(correlationId: UUID, amount: BigDecimal) {
@@ -37,9 +40,16 @@ class PaymentRepository(val jdbcTemplate: JdbcTemplate) {
 		})
 	}
 
-	fun setPaymentAsProcessed(correlationId: UUID) {
-		val processedAt = Instant.now().atOffset(ZoneOffset.UTC)
+	fun setPaymentAsProcessed(correlationId: UUID, status: PaymentStatus) {
+		jdbcTemplate.update(QUERY_UPDATE_PROCESSED_PAYMENT, status.status, correlationId)
+	}
 
-		jdbcTemplate.update(QUERY_UPDATE_PROCESSED_PAYMENT, processedAt, correlationId.toString())
+	fun getSummary(status: PaymentStatus, from: OffsetDateTime, to: OffsetDateTime): ResponsePaymentsSummaryDTO.Summary {
+		return jdbcTemplate.query(QUERY_SELECT_SUMMARY, arrayOf(status.status, from, to), object : RowMapper<ResponsePaymentsSummaryDTO.Summary> {
+			@Throws(SQLException::class)
+			override fun mapRow(rs: ResultSet, rowNum: Int): ResponsePaymentsSummaryDTO.Summary {
+				return ResponsePaymentsSummaryDTO.Summary(rs.getInt(1), rs.getObject(2, BigDecimal::class.java))
+			}
+		})[0]
 	}
 }

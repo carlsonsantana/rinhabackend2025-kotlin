@@ -28,9 +28,6 @@ class PaymentController(val paymentService: PaymentService) {
 
 	@GetMapping("/payments-summary")
 	fun summary(@RequestParam(required = false, defaultValue = "2020-01-01T00:00:00.000Z") from: OffsetDateTime, @RequestParam(required = false, defaultValue = "2030-01-01T00:00:00.000Z") to: OffsetDateTime): ResponsePaymentsSummaryDTO {
-		val s1 = ResponsePaymentsSummaryDTO.Summary(0, BigDecimal.ZERO)
-		val s2 = ResponsePaymentsSummaryDTO.Summary(0, BigDecimal.ONE)
-
-		return ResponsePaymentsSummaryDTO(s1, s2)
+		return paymentService.summary(from, to)
 	}
 }

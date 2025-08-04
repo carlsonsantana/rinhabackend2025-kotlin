@@ -3,6 +3,7 @@ package io.github.rinhabackend2025_kotlin.task
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
+import io.github.rinhabackend2025_kotlin.enums.PaymentStatus
 import io.github.rinhabackend2025_kotlin.client.ClientPaymentProcessorDefault
 import io.github.rinhabackend2025_kotlin.client.ClientPaymentProcessorFallback
 import io.github.rinhabackend2025_kotlin.client.dto.ResponseHealthCheckDTO
@@ -24,7 +25,7 @@ class PaymentTask(val clientDefault: ClientPaymentProcessorDefault, val clientFa
 		paymentRepository.retrieveUnprocessedPayments().forEach {
 			clientDefault.processPayment(it.correlationId, it.amount, it.requestedAt)
 
-			paymentRepository.setPaymentAsProcessed(it.correlationId)
+			paymentRepository.setPaymentAsProcessed(it.correlationId, PaymentStatus.PROCESSED_DEFAULT)
 		}
 	}
 }
