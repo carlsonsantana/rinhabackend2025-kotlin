@@ -19,6 +19,10 @@ spring:
       enabled: true
   jmx:
     enabled: false
+application:
+  clients:
+    default: ${DEFAULT_CLIENT_BASEURL:http://127.0.0.1:8001/}
+    fallback: ${FALLBACK_CLIENT_BASEURL:http://127.0.0.1:8002/}
 #  aop:
 #    auto: false
 #    proxy-target-class: false
