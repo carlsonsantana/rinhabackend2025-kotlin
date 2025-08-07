@@ -79,24 +79,40 @@ services:
     container_name: payment-processor-fallback-db
     hostname: payment-processor-fallback-db
 
-  exemplo:
+  api01: &api
     build:
       context: .
-    hostname: api-exemplo
+    hostname: api01
     environment:
       - DEFAULT_CLIENT_BASEURL=http://payment-processor-default:8080/
       - FALLBACK_CLIENT_BASEURL=http://payment-processor-fallback:8080/
-    ports:
-      - "8080:8080"
     depends_on:
       - payment-processor-1
       - payment-processor-2
     networks:
       - payment-processor
+      - apis
+  api02:
+    <<: *api
+    hostname: api02
+  nginx:
+    image: nginx:1.29.0-alpine-slim
+    volumes:
+      - ./src/main/resources/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api01
+      - api02
+    ports:
+      - "9999:9999"
+    networks:
+      - apis
 
 networks:
   payment-processor:
     name: payment-processor
     driver: bridge
   payment-processor-db:
+    driver: bridge
+  apis:
+    name: rinha-nginx-2025
     driver: bridge
