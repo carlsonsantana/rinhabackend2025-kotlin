@@ -1,5 +1,14 @@
 package io.github.rinhabackend2025_kotlin.task
 
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.OffsetDateTime
+
+import jakarta.annotation.PostConstruct
+
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
@@ -8,10 +17,18 @@ import io.github.rinhabackend2025_kotlin.client.ClientPaymentProcessorDefault
 import io.github.rinhabackend2025_kotlin.client.ClientPaymentProcessorFallback
 import io.github.rinhabackend2025_kotlin.client.dto.ResponseHealthCheckDTO
 import io.github.rinhabackend2025_kotlin.repository.PaymentRepository
+import io.github.rinhabackend2025_kotlin.dto.RequestPaymentDTO
+import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
 
 @Component
 class PaymentTask(val clientDefault: ClientPaymentProcessorDefault, val clientFallback: ClientPaymentProcessorFallback, val paymentRepository: PaymentRepository) {
+	private val requestQueue = LinkedBlockingQueue<RequestProcessPaymentDTO>()
+	private val executors = Executors.newVirtualThreadPerTaskExecutor()
+	private val currentDefault = AtomicInteger()
+	private val currentFallback = AtomicInteger()
+	@Volatile
 	var lastResponseHealthCheckDefault = ResponseHealthCheckDTO(false, 0)
+	@Volatile
 	var lastResponseHealthCheckFallback = ResponseHealthCheckDTO(false, 0)
 
 	@Scheduled(fixedDelay = 5000)
@@ -20,12 +37,69 @@ class PaymentTask(val clientDefault: ClientPaymentProcessorDefault, val clientFa
 		lastResponseHealthCheckFallback = clientFallback.getHealthCheck()
 	}
 
-	@Scheduled(fixedDelay = 1000)
-	fun executeProcessPayment() {
-		paymentRepository.retrieveUnprocessedPayments().forEach {
-			clientDefault.processPayment(it.correlationId, it.amount, it.requestedAt)
+	fun addProcessListener(requestPayment: RequestPaymentDTO) {
+		val requestedAt = Instant.now().atOffset(ZoneOffset.UTC)
+		val requestProcessPayment = RequestProcessPaymentDTO(requestPayment.correlationId, requestPayment.amount, requestedAt)
 
-			paymentRepository.setPaymentAsProcessed(it.correlationId, PaymentStatus.PROCESSED_DEFAULT)
+		requestQueue.add(requestProcessPayment)
+	}
+
+	@PostConstruct
+	fun executeProcessPayment() {
+		executors.submit {
+			while (true) {
+				processar()
+			}
+		}
+	}
+
+	private fun processar() {
+		val choose = chooseProcessor()
+		if (choose == 1) {
+			processarDefault()
+		} else if (choose == 2) {
+			processarFallback()
+		}
+	}
+
+	private fun chooseProcessor(): Int {
+		val defaultFailing = lastResponseHealthCheckDefault.failing
+		val fallbackFailing = lastResponseHealthCheckFallback.failing
+		val defaultValue = currentDefault.get()
+		val fallbackValue = currentFallback.get()
+
+		if (defaultValue <= fallbackValue + 10) {
+			if (!defaultFailing) {
+				return 1
+			} else if (!fallbackFailing) {
+				return 2
+			}
+		} else {
+			if (!fallbackFailing) {
+				return 2
+			} else if (!defaultFailing) {
+				return 1
+			}
+		}
+
+		return 3
+	}
+
+	private fun processarDefault() {
+		currentDefault.incrementAndGet()
+		var request = requestQueue.take()
+		clientDefault.processPayment(request.correlationId, request.amount, request.requestedAt).thenRun{
+			currentDefault.decrementAndGet()
+			paymentRepository.save(request.correlationId, request.amount, request.requestedAt, PaymentStatus.PROCESSED_DEFAULT)
+		}
+	}
+
+	private fun processarFallback() {
+		currentFallback.incrementAndGet()
+		var request = requestQueue.take()
+		clientFallback.processPayment(request.correlationId, request.amount, request.requestedAt).thenRun{
+			currentFallback.decrementAndGet()
+			paymentRepository.save(request.correlationId, request.amount, request.requestedAt, PaymentStatus.PROCESSED_FALLBACK)
 		}
 	}
 }

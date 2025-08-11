@@ -3,9 +3,10 @@ package io.github.rinhabackend2025_kotlin.client
 import java.util.UUID
 import java.math.BigDecimal
 import java.time.OffsetDateTime
+import java.util.concurrent.CompletableFuture
 
 import org.springframework.web.client.RestClient
-import org.springframework.http.MediaType;
+import org.springframework.http.MediaType
 
 import io.github.rinhabackend2025_kotlin.client.dto.ResponseHealthCheckDTO
 import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
@@ -22,16 +23,17 @@ abstract class ClientPaymentProcessor(baseUrl: String) {
 		return restClient.get().uri(HEALTH_CHECK_ENDPOINT).retrieve().body(ResponseHealthCheckDTO::class.java)!!
 	}
 
-	fun processPayment(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime) {
+	fun processPayment(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime): CompletableFuture<Void> {
 		val request = RequestProcessPaymentDTO(correlationId, amount, requestedAt)
 
-		restClient
+		return CompletableFuture.runAsync({ -> restClient
 				.post()
 				.uri(PAYMENT_ENDPOINT)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(request)
 				.retrieve()
 				.onStatus({ status -> status.value() == 422 }, { _, _ -> })
-				.toBodilessEntity();
+				.toBodilessEntity()
+		})
 	}
 }
