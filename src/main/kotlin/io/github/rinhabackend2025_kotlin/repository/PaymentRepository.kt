@@ -20,26 +20,11 @@ import io.github.rinhabackend2025_kotlin.dto.ResponsePaymentsSummaryDTO
 class PaymentRepository(val jdbcTemplate: JdbcTemplate) {
 	companion object {
 		val QUERY_INSERT_PAYMENT = "INSERT INTO payment (correlation_id, amount, requested_at, status) VALUES (?, ?, ?, ?)"
-		val QUERY_SELECT_UNPROCESSED_PAYMENTS = "SELECT correlation_id, amount, requested_at FROM payment WHERE status = 0"
-		var QUERY_UPDATE_PROCESSED_PAYMENT = "UPDATE payment SET status = ? WHERE correlation_id = ?"
 		var QUERY_SELECT_SUMMARY = "SELECT COUNT(1), COALESCE(SUM(amount), 0.00) FROM payment WHERE status = ? AND requested_at BETWEEN ? AND ?"
 	}
 
 	fun save(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime, status: PaymentStatus) {
-		jdbcTemplate.update(QUERY_INSERT_PAYMENT, correlationId.toString(), amount, requestedAt, status.status)
-	}
-
-	fun retrieveUnprocessedPayments(): List<RequestProcessPaymentDTO> {
-		return jdbcTemplate.query(QUERY_SELECT_UNPROCESSED_PAYMENTS, object : RowMapper<RequestProcessPaymentDTO> {
-			@Throws(SQLException::class)
-			override fun mapRow(rs: ResultSet, rowNum: Int): RequestProcessPaymentDTO {
-				return RequestProcessPaymentDTO(rs.getObject(1, UUID::class.java), rs.getObject(2, BigDecimal::class.java), rs.getObject(3, OffsetDateTime::class.java))
-			}
-		})
-	}
-
-	fun setPaymentAsProcessed(correlationId: UUID, status: PaymentStatus) {
-		jdbcTemplate.update(QUERY_UPDATE_PROCESSED_PAYMENT, status.status, correlationId)
+		jdbcTemplate.update(QUERY_INSERT_PAYMENT, correlationId, amount, requestedAt, status.status)
 	}
 
 	fun getSummary(status: PaymentStatus, from: OffsetDateTime, to: OffsetDateTime): ResponsePaymentsSummaryDTO.Summary {

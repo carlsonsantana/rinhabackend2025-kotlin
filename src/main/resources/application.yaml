@@ -9,7 +9,7 @@ spring:
     url: ${DATABASE_URL:jdbc:h2:mem:test_db}
     username: ${DATABASE_USER:postgres}
     password: ${DATABASE_PASSWORD:postgres}
-    driverClassName: org.h2.Driver
+    driverClassName: ${DATABASE_DRIVER:org.h2.Driver}
     hikari:
       maximum-pool-size: 15
   jpa:

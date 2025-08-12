@@ -4,6 +4,7 @@ import java.time.OffsetDateTime
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -27,10 +28,11 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 	private val executors = Executors.newVirtualThreadPerTaskExecutor()
 	private val currentDefault = AtomicInteger()
 	private val currentFallback = AtomicInteger()
+	private val generatingSummary = AtomicBoolean()
 	@Volatile
-	var lastResponseHealthCheckDefault = ResponseHealthCheckDTO(false, 0)
+	private var lastResponseHealthCheckDefault = ResponseHealthCheckDTO(false, 0)
 	@Volatile
-	var lastResponseHealthCheckFallback = ResponseHealthCheckDTO(false, 0)
+	private var lastResponseHealthCheckFallback = ResponseHealthCheckDTO(false, 0)
 
 	@Scheduled(fixedDelay = 5000)
 	fun executeCheckHealth() {
@@ -46,14 +48,21 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 	}
 
 	fun summary(from: OffsetDateTime, to: OffsetDateTime): ResponsePaymentsSummaryDTO {
-		val summaryDefault = paymentRepository.getSummary(PaymentStatus.PROCESSED_DEFAULT, from, to)
-		val summaryFallback = paymentRepository.getSummary(PaymentStatus.PROCESSED_FALLBACK, from, to)
+		generatingSummary.set(true)
 
-		return ResponsePaymentsSummaryDTO(summaryDefault, summaryFallback)
+		try {
+			val summaryDefault = paymentRepository.getSummary(PaymentStatus.PROCESSED_DEFAULT, from, to)
+			val summaryFallback = paymentRepository.getSummary(PaymentStatus.PROCESSED_FALLBACK, from, to)
+
+			return ResponsePaymentsSummaryDTO(summaryDefault, summaryFallback)
+		} finally {
+			generatingSummary.lazySet(false)
+		}
 	}
 
 	@PostConstruct
 	fun executeProcessPayment() {
+		generatingSummary.set(false)
 		executors.submit {
 			while (true) {
 				processar()
@@ -67,6 +76,8 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 			processarDefault()
 		} else if (choose == 2) {
 			processarFallback()
+		} else if (choose == 3) {
+			Thread.sleep(500)
 		}
 	}
 
@@ -75,6 +86,10 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 		val fallbackFailing = lastResponseHealthCheckFallback.failing
 		val defaultValue = currentDefault.get()
 		val fallbackValue = currentFallback.get()
+
+		if (generatingSummary.get()) {
+			return 3
+		}
 
 		if (defaultValue <= fallbackValue + 10) {
 			if (!defaultFailing) {
