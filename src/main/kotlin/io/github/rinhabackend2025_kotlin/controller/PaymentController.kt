@@ -19,11 +19,9 @@ import io.github.rinhabackend2025_kotlin.service.PaymentService
 @RestController
 class PaymentController(val paymentService: PaymentService) {
 	@PostMapping("/payments")
-	@ResponseStatus(HttpStatus.CREATED)
-	fun receivePayment(@RequestBody requestPayment: RequestPaymentDTO): RequestPaymentDTO {
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	fun receivePayment(@RequestBody requestPayment: RequestPaymentDTO) {
 		paymentService.receivePayment(requestPayment)
-
-		return requestPayment
 	}
 
 	@GetMapping("/payments-summary")
