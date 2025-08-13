@@ -41,11 +41,11 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 			val request = requestQueue.take()
 			val task = CompletableFuture.supplyAsync{
 				clientDefault.processPayment(request.correlationId, request.amount, request.requestedAt)
-				paymentRepository.saveDefault(request.correlationId, request.amount, request.requestedAt)
+				paymentRepository.saveDefault(request.amount, request.requestedAt)
 				1
 			}.exceptionally{_ ->
 				clientFallback.processPayment(request.correlationId, request.amount, request.requestedAt)
-				paymentRepository.saveFallback(request.correlationId, request.amount, request.requestedAt)
+				paymentRepository.saveFallback(request.amount, request.requestedAt)
 				1
 			}.exceptionally{_ ->
 				requestQueue.add(request)

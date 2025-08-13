@@ -18,8 +18,8 @@ import io.github.rinhabackend2025_kotlin.dto.ResponsePaymentsSummaryDTO
 @Component
 class PaymentRepository(val jdbcTemplate: JdbcTemplate) {
 	companion object {
-		val QUERY_INSERT_PAYMENT_DEFAULT = "INSERT INTO payment_default (correlation_id, amount, requested_at) VALUES (?, ?, ?)"
-		val QUERY_INSERT_PAYMENT_FALLBACK = "INSERT INTO payment_fallback (correlation_id, amount, requested_at) VALUES (?, ?, ?)"
+		val QUERY_INSERT_PAYMENT_DEFAULT = "INSERT INTO payment_default (amount, requested_at) VALUES (?, ?)"
+		val QUERY_INSERT_PAYMENT_FALLBACK = "INSERT INTO payment_fallback (amount, requested_at) VALUES (?, ?)"
 		var QUERY_SELECT_SUMMARY = """
 			SELECT MAX(totalRequestsDefault), MAX(totalAmountDefault), MAX(totalRequestsFallback), MAX(totalAmountFallback) FROM (
 			SELECT COUNT(1) AS totalRequestsDefault, COALESCE(SUM(amount), 0.00) AS totalAmountDefault, 0 AS totalRequestsFallback, 0.00 AS totalAmountFallback FROM payment_default WHERE requested_at BETWEEN ? AND ?
@@ -28,12 +28,12 @@ class PaymentRepository(val jdbcTemplate: JdbcTemplate) {
 		"""
 	}
 
-	fun saveDefault(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime) {
-		jdbcTemplate.update(QUERY_INSERT_PAYMENT_DEFAULT, correlationId, amount, requestedAt)
+	fun saveDefault(amount: BigDecimal, requestedAt: OffsetDateTime) {
+		jdbcTemplate.update(QUERY_INSERT_PAYMENT_DEFAULT, amount, requestedAt)
 	}
 
-	fun saveFallback(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime) {
-		jdbcTemplate.update(QUERY_INSERT_PAYMENT_FALLBACK, correlationId, amount, requestedAt)
+	fun saveFallback(amount: BigDecimal, requestedAt: OffsetDateTime) {
+		jdbcTemplate.update(QUERY_INSERT_PAYMENT_FALLBACK, amount, requestedAt)
 	}
 
 	fun getSummary(from: OffsetDateTime, to: OffsetDateTime): ResponsePaymentsSummaryDTO {
