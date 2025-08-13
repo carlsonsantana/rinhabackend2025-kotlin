@@ -12,27 +12,39 @@ import org.springframework.stereotype.Component
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 
-import io.github.rinhabackend2025_kotlin.enums.PaymentStatus
 import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
 import io.github.rinhabackend2025_kotlin.dto.ResponsePaymentsSummaryDTO
 
 @Component
 class PaymentRepository(val jdbcTemplate: JdbcTemplate) {
 	companion object {
-		val QUERY_INSERT_PAYMENT = "INSERT INTO payment (correlation_id, amount, requested_at, status) VALUES (?, ?, ?, ?)"
-		var QUERY_SELECT_SUMMARY = "SELECT COUNT(1), COALESCE(SUM(amount), 0.00) FROM payment WHERE status = ? AND requested_at BETWEEN ? AND ?"
+		val QUERY_INSERT_PAYMENT_DEFAULT = "INSERT INTO payment_default (correlation_id, amount, requested_at) VALUES (?, ?, ?)"
+		val QUERY_INSERT_PAYMENT_FALLBACK = "INSERT INTO payment_fallback (correlation_id, amount, requested_at) VALUES (?, ?, ?)"
+		var QUERY_SELECT_SUMMARY = """
+			SELECT MAX(totalRequestsDefault), MAX(totalAmountDefault), MAX(totalRequestsFallback), MAX(totalAmountFallback) FROM (
+			SELECT COUNT(1) AS totalRequestsDefault, COALESCE(SUM(amount), 0.00) AS totalAmountDefault, 0 AS totalRequestsFallback, 0.00 AS totalAmountFallback FROM payment_default WHERE requested_at BETWEEN ? AND ?
+			UNION SELECT 0 AS totalRequestsDefault, 0.00 AS totalAmountDefault, COUNT(1) AS totalRequestsFallback, COALESCE(SUM(amount), 0.00) AS totalAmountFallback FROM payment_fallback WHERE requested_at BETWEEN ? AND ?
+			) AS payment
+		"""
 	}
 
-	fun save(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime, status: PaymentStatus) {
-		jdbcTemplate.update(QUERY_INSERT_PAYMENT, correlationId, amount, requestedAt, status.status)
+	fun saveDefault(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime) {
+		jdbcTemplate.update(QUERY_INSERT_PAYMENT_DEFAULT, correlationId, amount, requestedAt)
 	}
 
-	fun getSummary(status: PaymentStatus, from: OffsetDateTime, to: OffsetDateTime): ResponsePaymentsSummaryDTO.Summary {
-		return jdbcTemplate.query(QUERY_SELECT_SUMMARY, arrayOf(status.status, from, to), object : RowMapper<ResponsePaymentsSummaryDTO.Summary> {
+	fun saveFallback(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime) {
+		jdbcTemplate.update(QUERY_INSERT_PAYMENT_FALLBACK, correlationId, amount, requestedAt)
+	}
+
+	fun getSummary(from: OffsetDateTime, to: OffsetDateTime): ResponsePaymentsSummaryDTO {
+		return jdbcTemplate.queryForObject(QUERY_SELECT_SUMMARY, object : RowMapper<ResponsePaymentsSummaryDTO> {
 			@Throws(SQLException::class)
-			override fun mapRow(rs: ResultSet, rowNum: Int): ResponsePaymentsSummaryDTO.Summary {
-				return ResponsePaymentsSummaryDTO.Summary(rs.getInt(1), rs.getObject(2, BigDecimal::class.java))
+			override fun mapRow(rs: ResultSet, rowNum: Int): ResponsePaymentsSummaryDTO {
+				val summaryDefault = ResponsePaymentsSummaryDTO.Summary(rs.getInt(1), rs.getObject(2, BigDecimal::class.java))
+				val summaryFallback = ResponsePaymentsSummaryDTO.Summary(rs.getInt(3), rs.getObject(4, BigDecimal::class.java))
+
+				return ResponsePaymentsSummaryDTO(summaryDefault, summaryFallback)
 			}
-		})[0]
+		}, from, to, from, to)!!
 	}
 }

@@ -13,7 +13,6 @@ import org.springframework.scheduling.annotation.Scheduled
 import io.github.rinhabackend2025_kotlin.repository.PaymentRepository
 import io.github.rinhabackend2025_kotlin.dto.RequestPaymentDTO
 import io.github.rinhabackend2025_kotlin.dto.ResponsePaymentsSummaryDTO
-import io.github.rinhabackend2025_kotlin.enums.PaymentStatus
 import io.github.rinhabackend2025_kotlin.client.ClientPaymentProcessorDefault
 import io.github.rinhabackend2025_kotlin.client.ClientPaymentProcessorFallback
 import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
@@ -30,10 +29,7 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 	}
 
 	fun summary(from: OffsetDateTime, to: OffsetDateTime): ResponsePaymentsSummaryDTO {
-		val summaryDefault = paymentRepository.getSummary(PaymentStatus.PROCESSED_DEFAULT, from, to)
-		val summaryFallback = paymentRepository.getSummary(PaymentStatus.PROCESSED_FALLBACK, from, to)
-
-		return ResponsePaymentsSummaryDTO(summaryDefault, summaryFallback)
+		return paymentRepository.getSummary(from, to)
 	}
 
 	@Scheduled(fixedDelay = 50)
@@ -45,11 +41,11 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 			val request = requestQueue.take()
 			val task = CompletableFuture.supplyAsync{
 				clientDefault.processPayment(request.correlationId, request.amount, request.requestedAt)
-				paymentRepository.save(request.correlationId, request.amount, request.requestedAt, PaymentStatus.PROCESSED_DEFAULT)
+				paymentRepository.saveDefault(request.correlationId, request.amount, request.requestedAt)
 				1
 			}.exceptionally{_ ->
 				clientFallback.processPayment(request.correlationId, request.amount, request.requestedAt)
-				paymentRepository.save(request.correlationId, request.amount, request.requestedAt, PaymentStatus.PROCESSED_FALLBACK)
+				paymentRepository.saveFallback(request.correlationId, request.amount, request.requestedAt)
 				1
 			}.exceptionally{_ ->
 				requestQueue.add(request)

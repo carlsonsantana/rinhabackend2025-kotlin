@@ -1,6 +1,11 @@
-CREATE TABLE payment (
+CREATE TABLE payment_default (
 	correlation_id UUID PRIMARY KEY,
 	amount DECIMAL(8, 2) NOT NULL,
-	requested_at TIMESTAMP WITH TIME ZONE NOT NULL,
-	status INT NOT NULL DEFAULT 0
+	requested_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+CREATE TABLE payment_fallback (
+	correlation_id UUID PRIMARY KEY,
+	amount DECIMAL(8, 2) NOT NULL,
+	requested_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
