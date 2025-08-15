@@ -1,6 +1,5 @@
 package io.github.rinhabackend2025_kotlin.client
 
-import java.util.UUID
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 
@@ -22,7 +21,7 @@ abstract class ClientPaymentProcessor(baseUrl: String) {
 		return restClient.get().uri(HEALTH_CHECK_ENDPOINT).retrieve().body(ResponseHealthCheckDTO::class.java)!!
 	}
 
-	fun processPayment(correlationId: UUID, amount: BigDecimal, requestedAt: OffsetDateTime) {
+	fun processPayment(correlationId: String, amount: BigDecimal, requestedAt: OffsetDateTime) {
 		val request = RequestProcessPaymentDTO(correlationId, amount, requestedAt)
 
 		restClient
