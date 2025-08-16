@@ -30,7 +30,7 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 		return paymentRepository.getSummary(from, to)
 	}
 
-	@Scheduled(fixedDelay = 20)
+	@Scheduled(fixedDelay = 2)
 	fun processar() {
 		val requestedAt = Instant.now().atOffset(ZoneOffset.UTC)
 
