@@ -19,13 +19,11 @@ import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
 
 @Service
 class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clientFallback: ClientPaymentProcessorFallback, val paymentRepository: PaymentRepository) {
-	private val requestQueue = LinkedBlockingQueue<RequestProcessPaymentDTO>()
+	private val requestQueue = LinkedBlockingQueue<RequestPaymentDTO>()
+	private val tasks: Array<CompletableFuture<Int>> = Array<CompletableFuture<Int>>(50) { CompletableFuture.completedFuture(1) }
 
 	fun receivePayment(requestPayment: RequestPaymentDTO) {
-		val requestedAt = Instant.now().atOffset(ZoneOffset.UTC)
-		val requestProcessPayment = RequestProcessPaymentDTO(requestPayment.correlationId, requestPayment.amount, requestedAt)
-
-		requestQueue.add(requestProcessPayment)
+		requestQueue.add(requestPayment)
 	}
 
 	fun summary(from: OffsetDateTime, to: OffsetDateTime): ResponsePaymentsSummaryDTO {
@@ -34,24 +32,28 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 
 	@Scheduled(fixedDelay = 50)
 	fun processar() {
-		var length = Math.min(requestQueue.size, 20)
-		var tasks = ArrayList<CompletableFuture<Int>>(length)
+		val requestedAt = Instant.now().atOffset(ZoneOffset.UTC)
 
-		for (i in 1..length) {
-			val request = requestQueue.take()
+		for (i in 1..50) {
+			val request = requestQueue.poll()
+			if (request == null) {
+				break
+			}
+
 			val task = CompletableFuture.supplyAsync{
-				clientDefault.processPayment(request.correlationId, request.amount, request.requestedAt)
-				paymentRepository.saveDefault(request.amount, request.requestedAt)
+				clientDefault.processPayment(request.correlationId, request.amount, requestedAt)
+				paymentRepository.saveDefault(request.amount, requestedAt)
 				1
 			}.exceptionally{_ ->
-				clientFallback.processPayment(request.correlationId, request.amount, request.requestedAt)
-				paymentRepository.saveFallback(request.amount, request.requestedAt)
+				clientFallback.processPayment(request.correlationId, request.amount, requestedAt)
+				paymentRepository.saveFallback(request.amount, requestedAt)
 				1
 			}.exceptionally{_ ->
 				requestQueue.add(request)
 				-1
 			}
-			tasks.add(task)
+
+			tasks[i - 1] = task
 		}
 
 		tasks.forEach{ task -> task.get() }

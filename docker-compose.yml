@@ -89,7 +89,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - ./src/main/resources/data.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./src/main/resources/init.sql:/docker-entrypoint-initdb.d/init.sql
     command: postgres -c checkpoint_timeout=600 -c max_wal_size=4096 -c synchronous_commit=0 -c full_page_writes=0
     networks:
       - apis
@@ -104,6 +104,7 @@ services:
       - DATABASE_USER=admin
       - DATABASE_PASSWORD=123
       - DATABASE_DRIVER=org.postgresql.Driver
+      - PORT=8080
     depends_on:
       - payment-processor-1
       - payment-processor-2
