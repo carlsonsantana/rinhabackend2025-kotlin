@@ -13,6 +13,11 @@ services:
     command: postgres -c checkpoint_timeout=600 -c max_wal_size=4096 -c synchronous_commit=0 -c full_page_writes=0 -c max_connections=210
     networks:
       - apis
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "180MB"
   api01: &api
     image: carlsonsantana/rinhabackend2025-kotlin:latest
     hostname: api01
@@ -29,6 +34,11 @@ services:
     networks:
       - payment-processor
       - apis
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "75MB"
   api02:
     <<: *api
     hostname: api02
@@ -43,6 +53,11 @@ services:
       - "9999:9999"
     networks:
       - apis
+    deploy:
+      resources:
+        limits:
+          cpus: "0.15"
+          memory: "10MB"
 
 networks:
   payment-processor:
