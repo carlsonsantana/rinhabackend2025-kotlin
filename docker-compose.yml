@@ -94,8 +94,7 @@ services:
     networks:
       - apis
   api01: &api
-    build:
-      context: .
+    image: rinhabackend2025-kotlin:0.0.1-SNAPSHOT
     hostname: api01
     environment:
       - DEFAULT_CLIENT_BASEURL=http://payment-processor-default:8080/
