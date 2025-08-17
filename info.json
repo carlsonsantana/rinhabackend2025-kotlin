@@ -1,0 +1,9 @@
+{
+    "name": "Carlson Santana Cruz",
+    "social": ["https://github.com/carlsonsantana", "https://www.linkedin.com/in/carlson-santana-cruz/"],
+    "source-code-repo": "https://github.com/carlsonsantana/rinhabackend2025-kotlin/",
+    "langs": ["kotlin"],
+    "storages": ["postgresql"],
+    "load-balancers": ["nginx"],
+    "other-technologies": ["Spring Boot"]
+}
