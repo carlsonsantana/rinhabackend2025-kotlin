@@ -2,7 +2,6 @@ package io.github.rinhabackend2025_kotlin.client
 
 import java.math.BigDecimal
 import java.time.OffsetDateTime
-import java.util.concurrent.atomic.AtomicReference
 import java.time.format.DateTimeFormatter
 import kotlin.collections.Map
 
@@ -13,18 +12,15 @@ import org.apache.hc.client5.http.impl.classic.HttpClients
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 import org.springframework.web.client.RestClient
 
-import io.github.rinhabackend2025_kotlin.client.dto.ResponseHealthCheckDTO
 import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
-import io.github.rinhabackend2025_kotlin.repository.CacheRepository
 
-abstract class ClientPaymentProcessor(val cacheRepository: CacheRepository, val baseUrl: String) {
+abstract class ClientPaymentProcessor(val baseUrl: String) {
 	companion object {
 		val HEALTH_CHECK_ENDPOINT = "/payments/service-health"
 		val PAYMENT_ENDPOINT = "/payments"
 		val DATEFORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
 	}
 
-	private val cacheLastHealthCheck = AtomicReference<ResponseHealthCheckDTO>(ResponseHealthCheckDTO(false, 0))
 	private val restClient: RestClient
 
 	init {
@@ -39,22 +35,6 @@ abstract class ClientPaymentProcessor(val cacheRepository: CacheRepository, val 
 			.requestFactory(requestFactory)
 			.baseUrl(baseUrl)
 			.build()
-	}
-
-	abstract fun scheduleUpdateHealthCheck()
-
-	fun updateHealthCheck() {
-		cacheLastHealthCheck.set(cacheRepository.getOrExecute(baseUrl, { callHealthCheck() }))
-	}
-
-	fun callHealthCheck(): ResponseHealthCheckDTO {
-		var response = restClient.get().uri(HEALTH_CHECK_ENDPOINT).retrieve().body(Map::class.java)!!
-
-		return ResponseHealthCheckDTO(java.lang.Boolean.valueOf(response.get("failing").toString()), Integer.valueOf(response.get("minResponseTime").toString()))
-	}
-
-	fun getHealthCheck(): ResponseHealthCheckDTO {
-		return cacheLastHealthCheck.get()
 	}
 
 	fun processPayment(correlationId: String, amount: BigDecimal, requestedAt: OffsetDateTime) {
