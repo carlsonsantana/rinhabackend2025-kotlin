@@ -93,13 +93,6 @@ services:
     command: postgres -c checkpoint_timeout=600 -c max_wal_size=4096 -c synchronous_commit=0 -c full_page_writes=0 -c max_connections=210
     networks:
       - apis
-  cacheredis:
-    image: redis:8.0.3-alpine
-    hostname: cacheredis
-    ports:
-      - "6379:6379"
-    networks:
-      - apis
   api01: &api
     build:
       context: .
@@ -112,12 +105,10 @@ services:
       - DATABASE_PASSWORD=123
       - DATABASE_DRIVER=org.postgresql.Driver
       - PORT=8080
-      - SPRING_PROFILES_ACTIVE=redis
     depends_on:
       - payment-processor-1
       - payment-processor-2
       - db
-      - cacheredis
     networks:
       - payment-processor
       - apis
