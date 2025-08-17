@@ -4,6 +4,7 @@ import java.util.ArrayList
 import java.time.OffsetDateTime
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.atomic.AtomicReference
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -16,6 +17,7 @@ import io.github.rinhabackend2025_kotlin.dto.ResponsePaymentsSummaryDTO
 import io.github.rinhabackend2025_kotlin.client.ClientPaymentProcessorDefault
 import io.github.rinhabackend2025_kotlin.client.ClientPaymentProcessorFallback
 import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
+import io.github.rinhabackend2025_kotlin.client.dto.ResponseHealthCheckDTO
 
 @Service
 class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clientFallback: ClientPaymentProcessorFallback, val paymentRepository: PaymentRepository) {
@@ -40,22 +42,46 @@ class PaymentService(val clientDefault: ClientPaymentProcessorDefault, val clien
 				break
 			}
 
-			val task = CompletableFuture.supplyAsync{
-				clientDefault.processPayment(request.correlationId, request.amount, requestedAt)
-				paymentRepository.saveDefault(request.amount, requestedAt)
-				1
-			}.exceptionally{_ ->
-				clientFallback.processPayment(request.correlationId, request.amount, requestedAt)
-				paymentRepository.saveFallback(request.amount, requestedAt)
-				1
-			}.exceptionally{_ ->
-				requestQueue.add(request)
-				-1
+			val healthCheckDefault = clientDefault.getHealthCheck()
+			val healthCheckFallback = clientFallback.getHealthCheck()
+
+			if (healthCheckDefault.failing && healthCheckFallback.failing) {
+				Thread.sleep(1000)
+				break
+			}
+
+			var task: CompletableFuture<Int> = CompletableFuture.completedFuture(1)
+			if ((!healthCheckDefault.failing) && ((healthCheckDefault.minResponseTime < 700) || (healthCheckFallback.minResponseTime * 1.5 >= healthCheckDefault.minResponseTime))) {
+				task = CompletableFuture.supplyAsync{
+					clientDefault.processPayment(request.correlationId, request.amount, requestedAt)
+					paymentRepository.saveDefault(request.amount, requestedAt)
+					1
+				}.exceptionally{_ ->
+					clientFallback.processPayment(request.correlationId, request.amount, requestedAt)
+					paymentRepository.saveFallback(request.amount, requestedAt)
+					1
+				}.exceptionally{_ ->
+					requestQueue.add(request)
+					-1
+				}
+			} else {
+				task = CompletableFuture.supplyAsync{
+					clientFallback.processPayment(request.correlationId, request.amount, requestedAt)
+					paymentRepository.saveFallback(request.amount, requestedAt)
+					1
+				}.exceptionally{_ ->
+					clientDefault.processPayment(request.correlationId, request.amount, requestedAt)
+					paymentRepository.saveDefault(request.amount, requestedAt)
+					1
+				}.exceptionally{_ ->
+					requestQueue.add(request)
+					-1
+				}
 			}
 
 			tasks[i - 1] = task
 		}
 
-		tasks.forEach{ task -> task.get() }
+		tasks.forEach{ t -> t.get() }
 	}
 }

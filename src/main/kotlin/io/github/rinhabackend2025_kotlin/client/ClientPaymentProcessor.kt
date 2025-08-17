@@ -2,6 +2,7 @@ package io.github.rinhabackend2025_kotlin.client
 
 import java.math.BigDecimal
 import java.time.OffsetDateTime
+import java.util.concurrent.atomic.AtomicReference
 
 import org.springframework.http.MediaType
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
@@ -12,18 +13,20 @@ import org.springframework.web.client.RestClient
 
 import io.github.rinhabackend2025_kotlin.client.dto.ResponseHealthCheckDTO
 import io.github.rinhabackend2025_kotlin.client.dto.RequestProcessPaymentDTO
+import io.github.rinhabackend2025_kotlin.repository.CacheRepository
 
-abstract class ClientPaymentProcessor(baseUrl: String) {
+abstract class ClientPaymentProcessor(val cacheRepository: CacheRepository, val baseUrl: String) {
 	companion object {
 		val HEALTH_CHECK_ENDPOINT = "/payments/service-health"
 		val PAYMENT_ENDPOINT = "/payments"
 	}
 
-	val restClient: RestClient
+	private val cacheLastHealthCheck = AtomicReference<ResponseHealthCheckDTO>(ResponseHealthCheckDTO(false, 0))
+	private val restClient: RestClient
 
 	init {
 		val poolingConnManager = PoolingHttpClientConnectionManager()
-		poolingConnManager.setMaxTotal(50)
+		poolingConnManager.setMaxTotal(55)
 		val httpClient = HttpClients.custom()
 				.setConnectionManager(poolingConnManager)
 				.build();
@@ -35,8 +38,18 @@ abstract class ClientPaymentProcessor(baseUrl: String) {
 			.build()
 	}
 
-	fun getHealthCheck(): ResponseHealthCheckDTO {
+	abstract fun scheduleUpdateHealthCheck()
+
+	fun updateHealthCheck() {
+		cacheLastHealthCheck.set(cacheRepository.getOrExecute(baseUrl, { callHealthCheck() }))
+	}
+
+	fun callHealthCheck(): ResponseHealthCheckDTO {
 		return restClient.get().uri(HEALTH_CHECK_ENDPOINT).retrieve().body(ResponseHealthCheckDTO::class.java)!!
+	}
+
+	fun getHealthCheck(): ResponseHealthCheckDTO {
+		return cacheLastHealthCheck.get()
 	}
 
 	fun processPayment(correlationId: String, amount: BigDecimal, requestedAt: OffsetDateTime) {
