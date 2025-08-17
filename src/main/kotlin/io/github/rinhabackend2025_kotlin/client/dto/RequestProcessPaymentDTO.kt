@@ -5,7 +5,9 @@ import java.time.OffsetDateTime
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.annotation.JsonFormat
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding
 
+@RegisterReflectionForBinding
 data class RequestProcessPaymentDTO(
 	val correlationId: String,
 	val amount: BigDecimal,

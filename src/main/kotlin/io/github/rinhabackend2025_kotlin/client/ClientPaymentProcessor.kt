@@ -3,6 +3,8 @@ package io.github.rinhabackend2025_kotlin.client
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.util.concurrent.atomic.AtomicReference
+import java.time.format.DateTimeFormatter
+import kotlin.collections.Map
 
 import org.springframework.http.MediaType
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
@@ -19,6 +21,7 @@ abstract class ClientPaymentProcessor(val cacheRepository: CacheRepository, val 
 	companion object {
 		val HEALTH_CHECK_ENDPOINT = "/payments/service-health"
 		val PAYMENT_ENDPOINT = "/payments"
+		val DATEFORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
 	}
 
 	private val cacheLastHealthCheck = AtomicReference<ResponseHealthCheckDTO>(ResponseHealthCheckDTO(false, 0))
@@ -45,7 +48,9 @@ abstract class ClientPaymentProcessor(val cacheRepository: CacheRepository, val 
 	}
 
 	fun callHealthCheck(): ResponseHealthCheckDTO {
-		return restClient.get().uri(HEALTH_CHECK_ENDPOINT).retrieve().body(ResponseHealthCheckDTO::class.java)!!
+		var response = restClient.get().uri(HEALTH_CHECK_ENDPOINT).retrieve().body(Map::class.java)!!
+
+		return ResponseHealthCheckDTO(java.lang.Boolean.valueOf(response.get("failing").toString()), Integer.valueOf(response.get("minResponseTime").toString()))
 	}
 
 	fun getHealthCheck(): ResponseHealthCheckDTO {
@@ -53,7 +58,7 @@ abstract class ClientPaymentProcessor(val cacheRepository: CacheRepository, val 
 	}
 
 	fun processPayment(correlationId: String, amount: BigDecimal, requestedAt: OffsetDateTime) {
-		val request = RequestProcessPaymentDTO(correlationId, amount, requestedAt)
+		var request = mapOf("correlationId" to correlationId, "amount" to amount.toString(), "requestedAt" to requestedAt.format(DATEFORMAT))
 
 		restClient
 				.post()
